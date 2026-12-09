@@ -44,7 +44,7 @@ A large system reads in parts. The analysis divides it into **areas** by what ea
 
 - **Present.** The button or P puts the diagram full screen. → steps through the flows one after the other, the camera on each step and the step written large at the bottom; Escape leaves.
 
-The page uses the whole screen, from a phone to an ultrawide monitor: the diagram and the evidence spread out on a wide screen. Below 2000 px the panel with flows and the inspector is a drawer over the diagram, so the diagram keeps the width; "Follow a flow…" stays in the diagram's corner. Touch screens pinch to zoom and pan with two fingers. When the overview is too small to read, the page says how to zoom in. `node screens.mjs PAGE.html` measures a page on eleven screens, from a phone to 5120 × 1440, and writes a screenshot of each. Dark and light themes follow the reader's setting and can be switched; AWS icons can be shown in AWS's colours or quietly in the theme's. Fonts and icons are embedded: the page works offline and prints.
+The page uses the whole screen, from a phone to an ultrawide monitor: the diagram and the evidence spread out on a wide screen. The map opens with one flow picker. Details opens the inspector and notes. In Present, each step has its summary, Explain and expandable sources. Touch screens pinch to zoom and pan with two fingers. When the overview is too small to read, the page says how to zoom in. `node screens.mjs PAGE.html` measures a page on eleven screens, from a phone to 5120 × 1440, and writes a screenshot of each. Dark and light themes follow the reader's setting and can be switched; AWS icons can be shown in AWS's colours or quietly in the theme's. Fonts and icons are embedded: the page works offline and prints.
 
 ## How it is made
 

@@ -2,6 +2,10 @@
 
 What changed in each version, newest first, and what an existing installation must do about it.
 
+## Unreleased
+
+Blueprint opens on the map. Presenters can follow a request with the arrow keys, open explanations and sources on the current step, and return from a glossary definition with B. Graphite adds a dark theme. Refresh the installed Blueprint folder and render existing pages again to use these controls.
+
 ## 0.1.0
 
 First release as its own repository: blueprint, code-validation and qa-only, and the skills by other authors that I use beside them, each with its licence. These skills were developed and used in a private collection before; the history starts here.

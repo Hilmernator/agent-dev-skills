@@ -14,16 +14,30 @@
     set(k, v) { try { localStorage.setItem(`blueprint:${k}`, v); } catch { /* private window */ } },
   };
 
-  // The summary shows two lines until asked for the rest.
-  const summary = $('#summary');
-  const more = $('#more');
-  if (summary.scrollHeight > summary.clientHeight + 2) {
-    more.hidden = false;
-    more.addEventListener('click', () => {
-      const open = summary.classList.toggle('open');
-      more.textContent = open ? 'Show less' : 'Read the whole summary';
-    });
-  }
+  // Match whole terms in plain text before escaping each fragment for HTML.
+  const terms = new Map(Object.entries(model.glossary ?? {}).filter(([term, definition]) => term && typeof definition === 'string').map(([term, definition]) => [term.toLowerCase(), {term, definition}]));
+  const names = [...terms.keys()].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const termPattern = names.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(${names.join('|')})(?![\\p{L}\\p{N}_])`, 'giu') : null;
+  const prose = text => termPattern ? String(text ?? '').split(termPattern).map((part, i) => i % 2
+    ? `<button class="term" data-term="${esc(part.toLowerCase())}" aria-haspopup="dialog">${esc(part)}</button>` : esc(part)).join('') : esc(text);
+  const definition = $('#term-dialog');
+  document.addEventListener('click', ev => {
+    const button = ev.target.closest('[data-term]');
+    if (!button) return;
+    if (timer) play();
+    const item = terms.get(button.dataset.term);
+    $('#term-title').textContent = item.term;
+    $('#term-definition').textContent = item.definition;
+    definition.showModal();
+  });
+  document.addEventListener('keydown', ev => {
+    if (!definition.open) return;
+    ev.stopImmediatePropagation();
+    if (ev.key === 'Escape' || (ev.key.toLowerCase() === 'b' && !ev.metaKey && !ev.ctrlKey && !ev.altKey)) {
+      ev.preventDefault();
+      definition.close();
+    }
+  }, true);
 
   // Theme and icon colours, remembered for this viewer.
   const setTheme = (t) => {
@@ -303,18 +317,13 @@
   // The side panel folds away to give the diagram the whole width, and comes back when something is picked.
   const arch = $('.arch');
   const toggle = $('#panel-toggle');
-  // Only a choice the reader makes is remembered: closing the drawer on a mid-size screen is not one.
-  const panel = (open, {remember = false} = {}) => {
+  const panel = (open) => {
     arch.classList.toggle('wide', !open);
-    toggle.textContent = open ? 'Hide panel' : 'Show panel';
-    toggle.setAttribute('aria-pressed', String(!open));
-    if (remember) store.set('panel', open ? 'open' : 'hidden');
+    toggle.textContent = open ? 'Hide details' : 'Details';
+    toggle.setAttribute('aria-expanded', String(open));
     requestAnimationFrame(() => fit());
   };
-  toggle.addEventListener('click', () => panel(arch.classList.contains('wide'), {remember: true}));
-  // On a mid-size screen the panel is a drawer over the diagram: it starts closed and opens when something is picked.
-  const drawer = () => innerWidth > 720 && innerWidth < 2000;
-  if (store.get('panel') === 'hidden' || (drawer() && store.get('panel') !== 'open')) panel(false);
+  toggle.addEventListener('click', () => panel(arch.classList.contains('wide')));
 
   // Only what changed: the rest of the diagram fades, and the view moves to the parts that differ.
   const only = $('#only-changes');
@@ -367,7 +376,6 @@
     const n = nodes.get(id);
     if (!n) return;
     if (!current.nodes[id]) useView(viewWith([id])?.id, {hash: false});
-    if (!presenting()) reveal();
     stopFlow();
     clearMarks();
     svg.classList.add('focus');
@@ -387,7 +395,6 @@
     const e = edges.get(id);
     if (!e) return;
     if (!current.edges[id]) useView(viewWith([e.from, e.to])?.id, {hash: false});
-    if (!presenting()) reveal();
     stopFlow();
     clearMarks();
     svg.classList.add('focus');
@@ -429,7 +436,8 @@
       W = +svg.dataset.w;
       H = +svg.dataset.h;
       layout = current;
-      $$('[data-show-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.showView === id)));
+      if (browseView) browseView.value = ['feature','area'].includes(current.kind) ? id : '';
+      $$('[data-show-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.showView === id)));
       fit();
     }
     if (current.kind === 'area' || current.kind === 'overview' || current.kind === 'feature') {
@@ -437,6 +445,8 @@
     }
     if (hash) history.replaceState(null, '', current.id === data.start ? location.pathname : `#view=${encodeURIComponent(current.id)}`);
   }
+  const browseView = $('#browse-view');
+  browseView?.addEventListener('change', () => { if (browseView.value) useView(browseView.value); });
   const viewWith = (nodeIds) => (viewList.find((v) => v === current && nodeIds.every((n) => v.nodes[n])) ?? viewList.find((v) => v.kind === 'system' && nodeIds.every((n) => v.nodes[n])) ?? viewList.find((v) => nodeIds.every((n) => v.nodes[n])));
   $$('[data-show-view]').forEach((b) => b.addEventListener('click', () => useView(b.dataset.showView)));
   // An arrow of the overview stands for the connections between two areas.
@@ -470,17 +480,15 @@
   });
 
   // Flows: numbered steps on the diagram, as in a reference architecture, played one at a time.
-  const flowList = $('#flows');
   const stepList = $('#steps');
   const player = $('#player');
   let flow = null;
   let step = -1;
   let timer = null;
-  flowList.innerHTML = flows.map((f, i) => `<button class="flow-pick" data-pick="${esc(f.id)}" aria-pressed="false"><span class="n">${String(i + 1).padStart(2, '0')}</span><span><b>${esc(f.title)}</b>${f.summary ? `<br><span class="muted">${esc(f.summary)}</span>` : ''}</span></button>`).join('');
-  $$('[data-pick]', flowList).forEach((b) => b.addEventListener('click', () => (flow?.id === b.dataset.pick ? stopFlow() : pickFlow(b.dataset.pick, -1))));
   function stopFlow() {
     clearInterval(timer); timer = null;
     caption.hidden = true;
+    caption.classList.remove('explaining');
     $('[data-step="play"]').textContent = 'Play';
     if (!flow) return;
     flow = null; step = -1;
@@ -488,8 +496,8 @@
     $$('.in,.now', svg).forEach((el) => el.classList.remove('in', 'now'));
     $$('.badges').forEach((b) => { b.innerHTML = ''; });
     stepList.innerHTML = '';
+    $('#flows-card').hidden = true;
     player.hidden = true;
-    $$('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     if (quick) quick.value = '';
   }
   let camera = false;
@@ -497,15 +505,13 @@
     const f = flows.find((x) => x.id === id);
     if (!f) return;
     show('architecture');
-    if (!current.flows.includes(id)) useView(viewList.find((v) => v.kind === 'system' && v.flows.includes(id))?.id ?? viewList.find((v) => v.flows.includes(id))?.id, {hash: false});
-    if (!presenting()) reveal();
+    if (!current.flows.includes(id)) useView(viewList.find((v) => v.kind === 'feature' && v.flows.includes(id))?.id ?? viewList.find((v) => v.flows.includes(id))?.id, {hash: false});
     stopFlow();
     clearMarks();
     flow = f;
     fit();
     camera = presenting() || shown() < 0.8;
     svg.classList.add('flowing');
-    $$('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === id)));
     if (quick) quick.value = id;
     const perEdge = new Map();
     f.steps.forEach((s, i) => {
@@ -525,12 +531,14 @@
     });
     stepList.innerHTML = f.steps.map((s, i) => {
       const e = edges.get(s.edge);
-      return `<li data-i="${i}"><span class="num">${i + 1}</span><span>${esc(s.text)}<div class="who">${esc(nodes.get(e.from)?.label)} → ${esc(nodes.get(e.to)?.label)}</div>${s.explain ? `<button class="explain-toggle" data-explain="${i}">Explain</button><div class="explain">${esc(s.explain)}</div>` : ''}</span></li>`;
+      return `<li data-i="${i}"><span class="num">${i + 1}</span><span>${prose(s.text)}<div class="who">${esc(nodes.get(e.from)?.label)} → ${esc(nodes.get(e.to)?.label)}</div>${s.explain ? `<button class="explain-toggle" data-explain="${i}">Explain</button><div class="explain">${prose(s.explain)}</div>` : ''}</span></li>`;
     }).join('');
     $$('li', stepList).forEach((li) => li.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-term]')) return;
       if (ev.target.closest('[data-explain]')) { li.classList.toggle('open'); return; }
       goStep(+li.dataset.i);
     }));
+    $('#flows-card').hidden = false;
     player.hidden = false;
     inspector.innerHTML = `<span class="label">Flow · ${f.steps.length} steps</span><h2>${esc(f.title)}</h2>${f.summary ? `<p style="margin:0">${esc(f.summary)}</p>` : ''}<p class="muted">Pick a step, or play them in order.</p>`;
     history.replaceState(null, '', `#flow=${encodeURIComponent(id)}`);
@@ -556,13 +564,19 @@
       frameBox({x, y, w: Math.max(a.x + a.w, b.x + b.w) + 60 - x, h: Math.max(a.y + a.h, b.y + b.h) + 60 - y});
     }
     $(`li[data-i="${step}"]`, stepList)?.scrollIntoView({block: 'nearest'});
-    $$('li', stepList).forEach((li) => li.classList.toggle('open', +li.dataset.i === step));
-    inspector.innerHTML = `<span class="label">${esc(flow.title)} · step ${step + 1} of ${flow.steps.length}</span><h2>${esc(nodes.get(e.from)?.label)} → ${esc(nodes.get(e.to)?.label)}</h2><p style="margin:0">${esc(s.text)}</p>${s.explain ? `<h3>Explained</h3><p style="margin:0">${esc(s.explain)}</p>` : ''}<p class="muted" style="margin:8px 0 0">${esc(e.label)}${e.protocol ? ` · ${esc(e.protocol)}` : ''}</p>${evidenceHtml(s.evidence?.length ? s.evidence : e.evidence)}`;
+    $$('li', stepList).forEach((li) => li.classList.toggle('open', +li.dataset.i === step && caption.classList.contains('explaining')));
+    const evidence = evidenceHtml(s.evidence?.length ? s.evidence : e.evidence);
+    const sources = $('#caption-sources');
+    if (sources.dataset.step !== flow.id + '/' + step) sources.open = false;
+    sources.dataset.step = flow.id + '/' + step;
+    sources.hidden = !evidence;
+    sources.firstElementChild.nextElementSibling.innerHTML = evidence;
+    inspector.innerHTML = `<span class="label">${esc(flow.title)} · step ${step + 1} of ${flow.steps.length}</span><h2>${esc(nodes.get(e.from)?.label)} → ${esc(nodes.get(e.to)?.label)}</h2><p style="margin:0">${prose(s.text)}</p>${s.explain ? `<details><summary>Explain</summary><p>${prose(s.explain)}</p></details>` : ''}<p class="muted" style="margin:8px 0 0">${esc(e.label)}${e.protocol ? ` · ${esc(e.protocol)}` : ''}</p>${evidence}`;
     history.replaceState(null, '', `#flow=${encodeURIComponent(flow.id)}&step=${step + 1}`);
     caption.hidden = false;
-    $('#caption-where').textContent = `${flow.title} · ${step + 1} / ${flow.steps.length} · ${nodes.get(e.from)?.label} → ${nodes.get(e.to)?.label}`;
-    $('#caption-text').textContent = s.text;
-    $('#caption-explain').textContent = s.explain ?? '';
+    $('#caption-where').textContent = `${current.title} › ${flow.title} · ${step + 1} / ${flow.steps.length} · ${nodes.get(e.from)?.label} → ${nodes.get(e.to)?.label}`;
+    $('#caption-text').innerHTML = prose(s.text);
+    $('#caption-explain').innerHTML = prose(s.explain);
   }
   const play = () => {
     if (timer) { clearInterval(timer); timer = null; $('[data-step="play"]').textContent = 'Play'; return; }
@@ -582,11 +596,38 @@
     else goStep(step + (a === 'next' ? 1 : -1));
   }));
   document.addEventListener('keydown', (ev) => {
-    if (ev.target.closest('input,select,textarea')) return;
+    const plainKey = !ev.altKey && !ev.ctrlKey && !ev.metaKey;
+    if (plainKey && ev.key.toLowerCase() === 'p' && (ev.target === quick || !ev.target.closest('input,select,textarea,[contenteditable]'))) {
+      ev.preventDefault();
+      if (!ev.repeat) present();
+      return;
+    }
+    if (plainKey && ev.key.toLowerCase() === 'e' && flow &&
+        (ev.target === quick || !ev.target.closest('input,select,textarea,[contenteditable]'))) {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      const firstStep = step < 0;
+      if (firstStep) goStep(0);
+      const row = $('li.now', stepList);
+      const visible = firstStep || !(presenting() ? caption.classList.contains('explaining') : row.classList.contains('open'));
+      caption.classList.toggle('explaining', visible);
+      row.classList.toggle('open', visible);
+      return;
+    }
+    if (plainKey && presenting() && flow && step >= 0 && ev.key.toLowerCase() === 'f' &&
+        (ev.target === quick || !ev.target.closest('input,select,textarea,[contenteditable]'))) {
+      ev.preventDefault();
+      if (!ev.repeat) {
+        camera = !camera;
+        if (camera) goStep(step); else fit();
+      }
+      return;
+    }
+    const flowArrow = presenting() && ev.target === quick && plainKey && !ev.shiftKey &&
+      (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight');
+    if (!flowArrow && ev.target.closest('input,select,textarea,[contenteditable]')) return;
     if (ev.key === 'Escape' && presenting()) { if (document.fullscreenElement) document.exitFullscreen(); else leave(); return; }
     if (ev.key === 'Escape' && !presenting()) { stopFlow(); clearMarks(); fit(); }
-    if ((ev.key === 'p' || ev.key === 'P') && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); present(); return; }
-    if ((ev.key === 'e' || ev.key === 'E') && !ev.metaKey && !ev.ctrlKey && flow) { ev.preventDefault(); caption.classList.toggle('explaining'); $$('li', stepList).forEach((li) => li.classList.toggle('open', +li.dataset.i === step && !li.classList.contains('open'))); if (presenting()) goStep(step); return; }
     if (presenting() && ev.key === 'ArrowRight' && flows.length) {
       // On from the last step to the next flow, or into the first one.
       const at = flows.indexOf(flow);
