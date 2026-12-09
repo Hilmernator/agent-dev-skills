@@ -33,8 +33,8 @@ Either way, a finished page accounts for every relevant file of the repository (
 
 1. Choose the output base: `~/blueprint/<repo>[-<feature>]`, unless the user names another place. Keep it outside the analysed repository.
 2. Run `blueprint scan <repo> [--feature "TEXT"] --out <base>.facts.json` and `blueprint brief <repo> [--feature "TEXT"] --no-excerpts`. The facts list what the scanner found, each with file and line. The brief holds the rules, the writing standard and the schema of the model. Follow it.
-3. Read the code until you can follow each main request or event from where it enters to what it stores or calls, from the code and not from names: entry points, infrastructure definitions, handlers, the files a feature ranks highest, and what they call. For identity, read where tokens are issued, checked and passed on. For data, read where it is written and who can read it.
-4. Write `<base>.model.json` as the brief says. Write every text in English, whatever the language of the code or of the request: the pages are presented in English. Cite the narrowest lines that show each claim.
+3. For a human-facing flow, start with the person (kind "user"), then the browser or client, then the actual entry point. Give the person and client their own area. Place identity providers and upstream services in their respective areas. Keep machine-triggered flows anchored at their actual trigger. Read the code until you can follow each main request or event from where it enters to what it stores or calls, from the code and not from names: entry points, infrastructure definitions, handlers, the files a feature ranks highest, and what they call. For identity, read where tokens are issued, checked and passed on. For data, read where it is written and who can read it.
+4. Open on the map with one flow picker. In Present, show the current step directly and let the reader open Explain or Sources there. Keep the inspector and assumptions behind Details. Give the step a short operational summary. For Explain, aim for five to seven short sentences about the mechanism, trust or data boundary, decision, and consequence. Use the code as evidence. Avoid padding. Keep the desktop reading target near ten lines and allow wrapping and scrolling. Define domain terms once in the optional model glossary (term to short plain-English definition). Write `<base>.model.json` as the brief says. Write every text in English, whatever the language of the code or of the request. Cite the narrowest lines that show each claim.
 5. Account for the whole repository: run `blueprint check <base>.model.json --repo <repo> --complete` and work through what it lists, as Coverage below says, until it passes.
 6. Run `blueprint lint <base>.model.json` and fix every rule break it names, and passive voice where the actor is known. Then run `blueprint stamp <base>.model.json --repo <repo>` and `blueprint render <base>.model.json --repo <repo> --facts <base>.facts.json --out <base>.html --analyst "Claude"`.
 7. Run `node <skill-dir>/scripts/qa.mjs <base>.html` and look at every screenshot it writes in `<base>.qa/`. For a page that the user will show on a particular screen, `node <skill-dir>/scripts/screens.mjs <base>.html` measures it across screen sizes. Correct the model when a label is wrong or a flow reads badly. Change Blueprint itself only when the page is at fault.
@@ -69,6 +69,14 @@ When the work is about one named thing that the code is tied to (an identity pro
 ## Feature views
 
 For a view of one feature on a page that exists, read the feature's code. Add to the model one entry in `views` (`id`, `title`, `summary`, `nodes`, `flows`), the components the system view leaves out with `"detail": true`, their edges, and one to three flows with `explain` on every step. Then follow steps 5 to 8. Quick: `blueprint view <base>.html --repo <repo> --feature "TEXT"`.
+
+## Presenting and reading a map
+
+- Lead with the system title and diagram. Keep the revision, counts and evidence coverage in Map details. Keep areas and feature views reachable through Browse views.
+- In a human-facing flow, show the person icon, client and actual entry point in reading order. Group external identity and backend dependencies by their roles.
+- Keep the operational summary visible. Let the reader open Explain for the mechanism, decision and consequences. Define unfamiliar terms where the reader encounters them. Press B to close the definition and return focus to that term on the same step. Browsers can reserve Escape for leaving fullscreen.
+- Preserve the active flow while switching between its step and its surrounding view. Verify P, the horizontal arrows, E and F with the flow selector focused. Verify the glossary in fullscreen with the keyboard.
+- Keep the diagram layout and the meaning of status colours consistent across themes. Dark is the original palette. Graphite uses neutral charcoal surfaces and a blue active path. Auto follows the system setting.
 
 ## Quick mode
 

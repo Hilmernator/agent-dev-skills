@@ -35,7 +35,8 @@ export function cssVariables() {
   const space = tokens.spacing.tokens.map((t) => `--${t.name}:${t.value};`).join('');
   const radius = tokens.radius.tokens.map((t) => `--${t.name}:${t.value};`).join('');
   return `:root,[data-theme="dark"]{${block('dark')}${families}${space}${radius}}` +
-    `@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){${block('light')}}}` +
+    `@media (prefers-color-scheme: light){:root:not([data-theme]){${block('light')}}}` +
+    `[data-theme="graphite"]{--surface:#191b1e;--surface-raised:#23262a;--line:#393d43;--line-strong:#78818d;--ink:#eef0f3;--ink-muted:#b1b8c2;--sea:#95caff;--sea-soft:#243951;--on-sea:#15191e;--link:var(--sea);--focus-ring:0 0 0 3px var(--sea);color-scheme:dark;}` +
     `[data-theme="light"]{${block('light')}}`;
 }
 
