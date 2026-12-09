@@ -2,6 +2,10 @@
 
 What changed in each version, newest first, and what an existing installation must do about it.
 
+## Unreleased
+
+Added review-performance for report-only latency, throughput and memory investigations. Copy the skill folder into an existing installation or refresh the plugin to enable it.
+
 ## 0.1.0
 
 First release as its own repository: blueprint, code-validation and qa-only, and the skills by other authors that I use beside them, each with its licence. These skills were developed and used in a private collection before; the history starts here.

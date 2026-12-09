@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MINE = {"blueprint", "code-validation", "qa-only"}
+MINE = {"blueprint", "code-validation", "qa-only", "review-performance"}
 BORROWED = {"tdd", "diagnosing-bugs", "prototype", "interview-me", "doubt-driven-development", "ponytail", "asd-ste100"}
 SKILLS = MINE | BORROWED
 
