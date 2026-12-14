@@ -4,6 +4,8 @@ What changed in each version, newest first, and what an existing installation mu
 
 ## Unreleased
 
+Added a standalone review-bugs skill for read-only defect reviews. Refresh the plugin or install the entire review-bugs folder. It needs no separate review contract.
+
 Added review-performance for report-only latency, throughput and memory investigations. Copy the skill folder into an existing installation or refresh the plugin to enable it.
 
 ## 0.1.0
