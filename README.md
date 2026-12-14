@@ -1,6 +1,6 @@
 # Agent dev skills
 
-The skills I use with coding agents (Claude Code, Codex) for everyday software work: understand what to build, change it in small tested steps, check it before it ships, and see how a codebase is built. The bundle contains five of my own skills and seven from other authors, each with its licence.
+The skills I use with coding agents (Claude Code, Codex) for everyday software work: understand what to build, change it in small tested steps, check it before it ships, and see how a codebase is built. The bundle contains six of my own skills and seven from other authors, each with its licence.
 
 Security skills live in [agent-security-skills](https://github.com/Hilmernator/agent-security-skills). See [local-dast](https://github.com/Hilmernator/agent-security-skills/tree/main/skills/local-dast), [local-security-review](https://github.com/Hilmernator/agent-security-skills/tree/main/skills/local-security-review), [security-audit](https://github.com/Hilmernator/agent-security-skills/tree/main/skills/security-audit) and [security-gap-analysis](https://github.com/Hilmernator/agent-security-skills/tree/main/skills/security-gap-analysis).
 
@@ -18,6 +18,7 @@ Security skills live in [agent-security-skills](https://github.com/Hilmernator/a
 | [blueprint](skills/blueprint/SKILL.md) | Draw the architecture of a codebase, or of one feature, as one HTML page where every box cites the code behind it. Also sketches and compares proposed architectures, and shows what a branch changes. |
 | [code-validation](skills/code-validation/SKILL.md) | Review the uncommitted diff before a commit, for defects with a concrete failure scenario, without editing anything. |
 | [qa-only](skills/qa-only/SKILL.md) | Exercise a feature through its real entry point (browser, API, CLI or job) and report reproducible failures without fixing code. Inspired by gstack's report-only QA; no gstack code. |
+| [orchestrator-review](skills/orchestrator-review/SKILL.md) | Run the review panel and local checks on demand with `$orchestrator-review`. Requires the Harness Orchestrator CLI with `--on-demand` support. |
 | [review-bugs](skills/review-bugs/SKILL.md) | Trace a reachable failure, check the evidence against existing safeguards and suggest a regression check. |
 | [review-performance](skills/review-performance/SKILL.md) | Measure latency, throughput or memory on representative workloads and report the evidence and suggested fix. |
 
