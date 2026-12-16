@@ -15,7 +15,7 @@ export function linter() {
   return [
     process.env.BLUEPRINT_STE_LINT,
     path.join(home, '.claude/skills/asd-ste100/scripts/ste-lint.py'),
-    fileURLToPath(new URL('../../asd-ste100/scripts/ste-lint.py', import.meta.url)),  // the sibling skill in this repository
+    fileURLToPath(new URL('../../asd-ste100/scripts/ste-lint.py', import.meta.url)),  // installed beside this skill
     path.join(home, '.codex/skills/asd-ste100/scripts/ste-lint.py'),
   ].find((p) => p && existsSync(p)) ?? null;
 }
