@@ -169,6 +169,7 @@ function length(points) {
  * (width over height), unless the model asks for a direction. */
 export async function bestLayout(graph, {aspect = 1.7, direction = null} = {}) {
   if (direction) return layout(graph, {direction});
+  if (graph.nodes.some((n) => n.kind === 'user')) return layout(graph, {direction: 'RIGHT'});
   const tries = await Promise.all(['RIGHT', 'DOWN'].map((d) => layout(graph, {direction: d})));
   const scale = (l) => Math.min(aspect / l.width, 1 / l.height);
   return scale(tries[0]) >= scale(tries[1]) * 0.9 ? tries[0] : tries[1];

@@ -47,14 +47,16 @@ export async function qa(page, {shots = null} = {}) {
       const labels = [...svg.querySelectorAll('.e-label')].flatMap((g) => { const r = g.querySelector('rect').getBBox(); const t = g.querySelector('text').getBBox(); return t.width > r.width + 2 ? [`edge label "${g.textContent}" is ${Math.round(t.width)} wide in ${Math.round(r.width)}`] : []; });
       const fonts = ['Hanken Grotesk', 'JetBrains Mono', 'Newsreader'].filter((f) => !document.fonts.check(`16px "${f}"`));
       const missing = [...svg.querySelectorAll('use')].map((u) => u.getAttribute('href')).filter((h) => !document.querySelector(h));
-      return {nodes: nodes.length, edges: svg.querySelectorAll('.edge').length, spill, labels, fonts, missing, flows: document.querySelectorAll('[data-pick]').length, bodyWidth: document.body.scrollWidth};
+      return {nodes: nodes.length, edges: svg.querySelectorAll('.edge').length, spill, labels, fonts, missing, flows: document.querySelectorAll('#flow-quick option:not([value=""])').length, bodyWidth: document.body.scrollWidth};
     });
     if (facts.nodes === 0) problems.push('the diagram has no components');
     problems.push(...facts.spill.map((s) => `text overflows: ${s}`), ...facts.labels, ...facts.missing.map((m) => `icon ${m} is not defined`), ...facts.fonts.map((f) => `font ${f} did not load`));
     await tab.screenshot({path: path.join(dir, 'architecture-dark.png')});
     if (facts.flows) {
       await tab.select('#flow-quick', await tab.$eval('#flow-quick option:nth-child(2)', (o) => o.value));
-      await tab.click('[data-step="next"]');
+      if (await tab.$eval('#map-panel', el => !!el.getClientRects().length)) problems.push('choosing a flow opened the details panel');
+      await tab.focus('#present');
+      await tab.keyboard.press('ArrowRight');
       // The camera glides to the step in about half a second.
       await new Promise((r) => setTimeout(r, 700));
       const stepped = await tab.evaluate(() => ({now: document.querySelectorAll('svg.diagram.on .edge.now').length, badges: document.querySelectorAll('svg.diagram.on .badge').length, hash: location.hash}));
@@ -82,7 +84,12 @@ export async function qa(page, {shots = null} = {}) {
     if (facts.flows) {
       await tab.select('#flow-quick', await tab.$eval('#flow-quick option:nth-child(2)', (o) => o.value));
       const explained = await tab.evaluate(() => { const li = document.querySelector('#steps li.now'); return li ? {explain: !!li.querySelector('.explain'), open: li.classList.contains('open')} : null; });
-      if (explained?.explain && !explained.open) problems.push('the current step does not show its explanation');
+      if (explained?.explain) {
+        if (explained.open) problems.push('the current step opens Explain before the reader asks');
+        await tab.focus('#flow-quick');
+        await tab.keyboard.press('e');
+        if (!await tab.$('#steps li.now.open')) problems.push('E did not open the current explanation');
+      }
       await tab.screenshot({path: path.join(dir, 'explain.png')});
       await tab.keyboard.press('Escape');
     }
@@ -95,6 +102,29 @@ export async function qa(page, {shots = null} = {}) {
       await new Promise((r) => setTimeout(r, 700));
       const shown = await tab.evaluate(() => ({on: document.querySelector('#canvas').classList.contains('presenting'), caption: !document.querySelector('#caption').hidden && document.querySelector('#caption-text').textContent, height: document.querySelector('#canvas').clientHeight}));
       if (!shown.on || !shown.caption || shown.height < 990) problems.push(`presenting did not fill the screen with the step written out: ${JSON.stringify(shown)}`);
+      const term = await tab.$('#caption-text [data-term]');
+      if (term) {
+        const previous = await tab.evaluate(() => location.hash);
+        await term.click();
+        await tab.waitForSelector('#term-dialog[open]');
+        await tab.keyboard.press('b');
+        if (!await tab.evaluate(() => document.activeElement.matches('#caption-text [data-term]') &&
+            !document.querySelector('#term-dialog').open && document.querySelector('#canvas').classList.contains('presenting')))
+          problems.push('closing the definition lost the term or presentation');
+        if (await tab.evaluate(() => location.hash) !== previous) problems.push('closing the definition changed the step');
+      }
+      await tab.focus('#flow-quick');
+      const hash = await tab.evaluate(() => location.hash);
+      await tab.keyboard.press('f');
+      await tab.keyboard.press('f');
+      await tab.keyboard.press('e');
+      await tab.keyboard.press('e');
+      if (await tab.evaluate(() => location.hash) !== hash) problems.push('presentation shortcuts lost the current step');
+      await tab.keyboard.press('p');
+      await tab.waitForSelector('#canvas:not(.presenting)');
+      await tab.keyboard.press('p');
+      await tab.waitForSelector('#canvas.presenting');
+      await tab.$eval('#flow-quick', el => el.blur());
       await tab.screenshot({path: path.join(dir, 'present.png')});
       await tab.keyboard.press('Escape');
       await new Promise((r) => setTimeout(r, 200));
@@ -150,6 +180,10 @@ export async function qa(page, {shots = null} = {}) {
       await tab.screenshot({path: path.join(dir, `${view}.png`), fullPage: view !== 'evidence'});
     }
     await tab.click('[data-view="architecture"]');
+    await tab.click('[data-theme-set="graphite"]');
+    await tab.emulateMediaFeatures([{name: 'prefers-color-scheme', value: 'light'}]);
+    if (await tab.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()) !== '#191b1e')
+      problems.push('Graphite lost its charcoal surface with a light system theme');
     await tab.click('[data-theme-set="light"]');
     await new Promise((r) => setTimeout(r, 200));
     await tab.screenshot({path: path.join(dir, 'architecture-light.png')});

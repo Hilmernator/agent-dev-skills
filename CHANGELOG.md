@@ -4,6 +4,8 @@ What changed in each version, newest first, and what an existing installation mu
 
 ## Unreleased
 
+Blueprint opens on the map. Presenters can follow a request with the arrow keys, open explanations and sources on the current step, and return from a glossary definition with B. Graphite adds a dark theme. Refresh the installed Blueprint folder and render existing pages again to use these controls.
+
 Added review-performance for report-only latency, throughput and memory investigations. Copy the skill folder into an existing installation or refresh the plugin to enable it.
 
 ## 0.1.0
