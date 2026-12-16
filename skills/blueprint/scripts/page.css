@@ -70,7 +70,7 @@ code,pre,.mono{font-family:var(--font-mono)}
   .arch{grid-template-columns:minmax(0,1fr);position:relative}
   .arch .side{position:absolute;right:13px;top:56px;width:min(400px,calc(100% - 26px));max-height:calc(100% - 124px);z-index:5;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px}
 }
-@media (max-width:720px){#panel-toggle{display:none}}
+#caption-sources{margin-top:8px}
 /* With the view bar above the canvas the drawer starts below it, clear of the canvas tools. */
 @media (min-width:721px) and (max-width:1999px){.arch:has(.viewbar) .side{top:108px;max-height:calc(100% - 176px)}}
 .hint{position:absolute;left:12px;top:12px;z-index:4;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-sm);padding:4px 10px;font-size:12px;line-height:18px;color:var(--ink-muted);pointer-events:none}
@@ -79,7 +79,7 @@ code,pre,.mono{font-family:var(--font-mono)}
 .caption{display:none}
 .canvas.presenting{border:0;border-radius:0;height:100vh!important}
 .canvas.presenting:not(:fullscreen){position:fixed;inset:0;z-index:50;width:100vw}
-.canvas.presenting .caption{display:block;position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(1100px,calc(100% - 48px));background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:16px 24px;z-index:6}
+.canvas.presenting .caption{max-height:65vh;overflow:auto;display:block;position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(1100px,calc(100% - 48px));background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:16px 24px;z-index:6}
 .canvas.presenting .caption[hidden]{display:none}
 .caption .label{display:block;margin-bottom:6px}
 .caption p{margin:0;font-size:clamp(20px,1.6vw,30px);line-height:1.35;color:var(--ink)}
@@ -186,7 +186,7 @@ pre.code .ln{display:inline-block;width:48px;padding-right:12px;text-align:right
 pre.code .row{display:block;padding-right:12px;white-space:pre}
 .cut{padding:4px 10px;font-size:12px;color:var(--ink-muted);border-top:1px solid var(--line)}
 :root,[data-theme="dark"]{--c-kw:#c4a7e7;--c-str:#f6c177;--c-com:#6e6a86;--c-num:#ea9a97;--c-fn:#9ccfd8}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--c-kw:#907aa9;--c-str:#ea9d34;--c-com:#9893a5;--c-num:#d7827e;--c-fn:#56949f}}
+@media (prefers-color-scheme:light){:root:not([data-theme]){--c-kw:#907aa9;--c-str:#ea9d34;--c-com:#9893a5;--c-num:#d7827e;--c-fn:#56949f}}
 [data-theme="light"]{--c-kw:#907aa9;--c-str:#ea9d34;--c-com:#9893a5;--c-num:#d7827e;--c-fn:#56949f}
 .kw{color:var(--c-kw)}.str{color:var(--c-str)}.com{color:var(--c-com);font-style:italic}.nu{color:var(--c-num)}.fn{color:var(--c-fn)}
 
@@ -233,7 +233,7 @@ table.t td.mono{font-family:var(--font-mono);font-size:12.5px}
 /* Plans and diffs: what a proposal builds, changes and removes; what a branch added, changed and removed. The design
    system has no colour for taking away, so removal has one here: a muted brick red in each theme. */
 :root,[data-theme="dark"]{--del:#E08F86;--del-soft:#3B2220}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--del:#A1453B;--del-soft:#F5E3DF}}
+@media (prefers-color-scheme:light){:root:not([data-theme]){--del:#A1453B;--del-soft:#F5E3DF}}
 [data-theme="light"]{--del:#A1453B;--del-soft:#F5E3DF}
 .c-add{color:var(--olive)}.c-mod{color:var(--sea)}.c-del{color:var(--del)}
 .tag.del{color:var(--del);border-color:var(--del);background:var(--del-soft)}
@@ -307,3 +307,13 @@ table.compare .list{margin-top:0}
 .canvas.static{height:auto;min-height:0;touch-action:auto;border:0;background:none}
 .canvas.static svg.diagram{height:auto;cursor:default}
 #changes-list{max-width:1400px}
+
+.masthead .summary{display:block;max-width:90ch}
+.map-details{margin-top:8px;color:var(--ink-muted);font-size:14px}
+.map-details summary{cursor:pointer;width:fit-content}
+.chip[aria-pressed="true"]{background:var(--surface-raised);color:var(--ink);border-color:var(--line-strong)}
+.term{display:inline;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:.2em;cursor:help}
+#term-dialog{max-width:min(36ch,90vw);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:20px;background:var(--surface-raised);color:var(--ink)}
+#term-dialog::backdrop{background:rgb(0 0 0 / .28)}
+#term-dialog h2{margin-top:0}
+.caption.explaining .explain{max-height:min(10lh,35vh);overflow:auto}
