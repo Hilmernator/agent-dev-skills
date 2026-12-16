@@ -3,6 +3,7 @@
 | Skill | Source | Licence | Local changes |
 | --- | --- | --- | --- |
 | blueprint | Written by the author. `assets/svg` holds AWS Architecture Icons (service icons at 48 px and group icons, releases named in `assets/svg/catalog.json`); the layout engine (elkjs) and the fonts are npm dependencies and are not committed. | Code: MIT. Icons: AWS's terms for the Architecture Icons apply; no licence is asserted for them here. | — |
+| review-performance | Original instructions for profiling and reporting on a scoped workload | MIT | — |
 | code-validation | Written by the author | MIT | — |
 | qa-only | Written by the author, inspired by [garrytan/gstack](https://github.com/garrytan/gstack/blob/main/qa-only/SKILL.md) report-only QA; no gstack code or runtime | MIT | — |
 | tdd, diagnosing-bugs, prototype | [mattpocock/skills](https://github.com/mattpocock/skills), installed copies captured 2026-10-14 (the exact commit of the installed copy is unknown; the licence was read at `49dd158d1076134a641b33efb035946536778336`) | MIT, in each folder | tdd picks existing public test boundaries without a mandatory approval interview, confirms ambiguous behaviour and contract changes when needed, and allows small refactoring after tests pass. prototype may use a backend script, keeps a minimal check and data-safety limits, and does not create branches or publish issues on its own. diagnosing-bugs is as installed. |
