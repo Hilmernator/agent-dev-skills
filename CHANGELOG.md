@@ -4,6 +4,8 @@ What changed in each version, newest first, and what an existing installation mu
 
 ## Unreleased
 
+Removed the seven skills by other authors (tdd, diagnosing-bugs, prototype, interview-me, doubt-driven-development, ponytail, asd-ste100): this repository now holds only my own four. An existing installation keeps its copies; install them from their authors' repositories from now on. Blueprint still checks its writing when asd-ste100 is installed beside it, and skips the check when it is not.
+
 Blueprint opens on the map. Presenters can follow a request with the arrow keys, open explanations and sources on the current step, and return from a glossary definition with B. Graphite adds a dark theme. Refresh the installed Blueprint folder and render existing pages again to use these controls.
 
 Added review-performance for report-only latency, throughput and memory investigations. Copy the skill folder into an existing installation or refresh the plugin to enable it.
