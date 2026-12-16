@@ -1,13 +1,11 @@
-"""Check the package without network access: manifests agree, every skill has its frontmatter and the borrowed ones their licence, local links resolve."""
+"""Check the package without network access: manifests agree, every skill has its frontmatter, local links resolve."""
 import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MINE = {"blueprint", "code-validation", "qa-only", "review-performance"}
-BORROWED = {"tdd", "diagnosing-bugs", "prototype", "interview-me", "doubt-driven-development", "ponytail", "asd-ste100"}
-SKILLS = MINE | BORROWED
+SKILLS = {"blueprint", "code-validation", "qa-only", "review-performance"}
 
 
 def problems(root):
@@ -35,7 +33,6 @@ def problems(root):
             local = target.split("#")[0]
             if local and not re.match(r"[a-z][a-z0-9+.-]*:", local) and not (path.parent / local).exists():
                 found.append(f"{path.relative_to(root)}: broken link {target}")
-    found += [f"skills/{name}: no LICENSE from its author" for name in sorted(BORROWED) if not (root / "skills" / name / "LICENSE").is_file()]
     return found
 
 
@@ -43,5 +40,5 @@ if __name__ == "__main__":
     found = problems(ROOT)
     for problem in found:
         print("problem: " + problem)
-    print(f"Package {'invalid' if found else 'valid'}: {len(SKILLS)} skills, manifests, licences and links checked.")
+    print(f"Package {'invalid' if found else 'valid'}: {len(SKILLS)} skills, manifests and links checked.")
     sys.exit(1 if found else 0)
