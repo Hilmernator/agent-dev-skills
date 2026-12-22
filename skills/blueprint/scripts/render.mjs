@@ -35,6 +35,31 @@ export function marks(x) {
 
 const points = (ps) => ps.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
+/** A right-angled line as a path with a gap at every box it meets. The gaps are in the path because a mask on every
+ * line made a large page answer keys late. */
+export function pathAround(ps, boxes) {
+  const at = (p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  let d = `M${at(ps[0])}`;
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1];
+    const b = ps[i];
+    const [along, across, long, wide] = Math.abs(a.y - b.y) < 0.5 ? ['x', 'y', 'w', 'h'] : ['y', 'x', 'h', 'w'];
+    const way = Math.sign(b[along] - a[along]);
+    const gaps = boxes.filter((o) => a[across] > o[across] && a[across] < o[across] + o[wide])
+      .map((o) => [o[along], o[along] + o[long]].map((v) => (v - a[along]) * way).sort((p, q) => p - q)).sort((p, q) => p[0] - q[0]);
+    const end = Math.abs(b[along] - a[along]);
+    let done = 0;
+    for (const [from, to] of gaps) {
+      if (to <= done || from >= end) continue;
+      if (from > done) d += ` L${at({...a, [along]: a[along] + from * way})}`;
+      done = Math.min(to, end);
+      d += ` M${at({...a, [along]: a[along] + done * way})}`;
+    }
+    if (done < end) d += ` L${at(b)}`;
+  }
+  return d;
+}
+
 function markers(prefix) {
   return ['def', 'ink', 'sea', 'olive'].map((c) => `<marker id="${prefix}-a-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path class="arrow ${c === 'def' ? '' : c}" d="M0 1L9 5L0 9z"/></marker>`).join('');
 }
@@ -55,12 +80,14 @@ function diagram(graph, lay, icons, {prefix, label, all = graph.nodes, context =
     const tx = zb.x + (icon ? 42 : 14);
     parts.push(`<g class="zone${marks(z).cls}" data-id="${esc(z.id)}"><rect class="z-box k-${esc(z.kind)}" x="${zb.x}" y="${zb.y}" width="${zb.w}" height="${zb.h}" rx="${icon?.style === 'aws' ? 0 : 12}"/>${iconSvg}<text class="z-label" x="${tx}" y="${zb.y + 21}">${esc(z.label)}</text>${z.note ? `<text class="n-tech" x="${tx}" y="${zb.y + 37}">${esc(wrap(z.note, Math.floor((zb.w - 60) / 6.8), 1)[0] ?? '')}</text>` : ''}</g>`);
   }
+  // Edges are painted in turn, and a later line would strike through an earlier label: every line leaves out every label.
+  const labelBoxes = lay.edges.map((e) => e.label).filter(Boolean);
   for (const eb of lay.edges) {
     const e = edgeById.get(eb.id);
     const kind = e.kind ?? 'sync';
     const marker = kind === 'auth' ? 'olive' : 'def';
     const lab = eb.label ? `<g class="e-label"><rect x="${eb.label.x}" y="${eb.label.y}" width="${eb.label.w}" height="${eb.label.h}" rx="4"/>${labelLines(e.label).map((l, i) => `<text x="${eb.label.x + eb.label.w / 2}" y="${eb.label.y + 15 + i * 15}" text-anchor="middle">${esc(l)}</text>`).join('')}</g>` : '';
-    parts.push(`<g class="edge k-${esc(kind)}${marks(e).cls}${(e.members ?? []).some((id) => touched.has(id)) ? ' chg-in' : ''}" data-id="${esc(e.id)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}"><path class="e-line" d="${points(eb.points)}" marker-end="url(#${prefix}-a-${marker})"/><path class="e-hit" d="${points(eb.points)}"/>${lab}<title>${esc(`${nodeById.get(e.from)?.label} → ${nodeById.get(e.to)?.label}: ${e.label}${e.protocol ? ` (${e.protocol})` : ''}`)}</title></g>`);
+    parts.push(`<g class="edge k-${esc(kind)}${marks(e).cls}${(e.members ?? []).some((id) => touched.has(id)) ? ' chg-in' : ''}" data-id="${esc(e.id)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}"><path class="e-line" d="${pathAround(eb.points, labelBoxes)}" marker-end="url(#${prefix}-a-${marker})"/><path class="e-hit" d="${points(eb.points)}"/>${lab}<title>${esc(`${nodeById.get(e.from)?.label} → ${nodeById.get(e.to)?.label}: ${e.label}${e.protocol ? ` (${e.protocol})` : ''}`)}</title></g>`);
   }
   for (const nb of lay.nodes) {
     const n = nodeById.get(nb.id);

@@ -83,10 +83,20 @@ export async function layout({zones = [], nodes, edges}, {direction = 'RIGHT', o
   }
   // An empty zone would be drawn as a box with nothing in it; ELK needs it to have a size.
   for (const z of zoneNode.values()) if (z.children.length === 0) { z.width = 160; z.height = 80; }
+  // One line for each pair of components, whatever the direction. A reply drawn as its own arrow ("return ID token")
+  // runs against the flow, and the layered layout sends it round the whole diagram; a second call between the same two
+  // parts is a second line beside the first. ELK routes the first edge of a pair, and the others take its path, turned
+  // round when they point the other way. Every edge keeps its id, so flows, diffs and the inspector are unchanged.
+  // Measured 2026-12-22 on the whole-system views: crossings 35 -> 13 in bedrock-chat@14e17cc, 5 -> 6 in
+  // aws-serverless-shopping-cart@66a863f.
+  const routed = new Map();
+  const sharing = [];
   for (const e of edges) {
-    root.edges.push({
-      id: e.id, sources: [e.from], targets: [e.to],
-    });
+    const pair = [e.from, e.to].sort().join('\u0000');
+    const first = routed.get(pair);
+    if (first) { sharing.push({e, first}); continue; }
+    routed.set(pair, e);
+    root.edges.push({id: e.id, sources: [e.from], targets: [e.to]});
   }
   const done = await elk.layout(root);
   const out = {width: Math.ceil(done.width), height: Math.ceil(done.height), zones: [], nodes: [], edges: []};
@@ -110,12 +120,20 @@ export async function layout({zones = [], nodes, edges}, {direction = 'RIGHT', o
         if (!last || last.x !== p.x || last.y !== p.y) points.push({x: p.x, y: p.y});
       }
     }
-    const label = edges.find((x) => x.id === e.id)?.label;
-    const lines = label ? labelLines(label) : [];
-    out.edges.push({id: e.id, points, label: label ? {w: Math.max(...lines.map((l) => textWidth(l))), h: 8 + lines.length * 15} : null});
+    out.edges.push({id: e.id, points, label: labelBox(edges.find((x) => x.id === e.id)?.label)});
+  }
+  for (const {e, first} of sharing) {
+    const path = out.edges.find((x) => x.id === first.id).points;
+    out.edges.push({id: e.id, points: e.from === first.from ? [...path] : [...path].reverse(), label: labelBox(e.label)});
   }
   placeLabels(out);
   return out;
+}
+
+function labelBox(label) {
+  if (!label) return null;
+  const lines = labelLines(label);
+  return {w: Math.max(...lines.map((l) => textWidth(l))), h: 8 + lines.length * 15};
 }
 
 const overlaps = (a, b, gap = 4) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
@@ -128,6 +146,7 @@ export function placeLabels(lay) {
   const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + 4) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + 4);
   // Short edges first: they have the fewest places to go.
   const edges = [...lay.edges].filter((e) => e.label).sort((a, b) => length(a.points) - length(b.points));
+  const tallest = Math.max(...edges.map((e) => e.label.h));
   for (const e of edges) {
     const {w, h} = e.label;
     const candidates = [];
@@ -144,6 +163,8 @@ export function placeLabels(lay) {
         const boxes = horizontal ? [{x: cx - w / 2, y: cy - h / 2, w, h}] : [{x: cx + 8, y: cy - h / 2, w, h}, {x: cx - 8 - w, y: cy - h / 2, w, h}];
         const fits = horizontal ? len >= w + 64 : len >= h + 24;
         for (const box of boxes) candidates.push({box, cost: (fits ? 0 : 50) + Math.abs(f - 0.5) * 8 + (horizontal ? 0 : 6)});
+        // Edges that share a short line have no second place on it: the next label goes above or below the line.
+        if (horizontal) for (const y of [cy - tallest / 2 - 5 - h, cy + tallest / 2 + 5]) candidates.push({box: {x: cx - w / 2, y, w, h}, cost: 60 + Math.abs(f - 0.5) * 8});
       }
     }
     let best = null;
@@ -163,6 +184,33 @@ function length(points) {
   let n = 0;
   for (let i = 1; i < points.length; i++) n += Math.abs(points[i].x - points[i - 1].x) + Math.abs(points[i].y - points[i - 1].y);
   return n;
+}
+
+/** How readable a laid-out view is, the way a reader meets it: the size its text has when the whole view fits a
+ * 1600 × 900 frame, the crossings of its lines, and the lines that take a detour (more than 2.5 times the shortest
+ * right-angled way between their boxes). Edges that share a line count once. */
+export function readability(lay) {
+  const lines = [...new Map(lay.edges.map((e) => [JSON.stringify(e.points.map((p) => [p.x, p.y]).sort()), e])).values()];
+  // The boxes a line starts and ends on: its end points lie on their borders.
+  const on = (p) => lay.nodes.find((n) => p.x >= n.x - 1 && p.x <= n.x + n.w + 1 && p.y >= n.y - 1 && p.y <= n.y + n.h + 1);
+  let detours = 0;
+  for (const e of lines) {
+    const a = on(e.points[0]);
+    const b = on(e.points[e.points.length - 1]);
+    if (!a || !b) continue;
+    const gap = Math.max(0, Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w)) + Math.max(0, Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h));
+    if (length(e.points) > 2.5 * Math.max(gap, 40)) detours++;
+  }
+  const segs = (p) => p.slice(1).map((b, i) => [p[i], b]);
+  const crosses = ([a, b], [c, d]) => {
+    const h1 = Math.abs(a.y - b.y) < 0.5;
+    if (h1 === Math.abs(c.y - d.y) < 0.5) return false;
+    const [H, V] = h1 ? [[a, b], [c, d]] : [[c, d], [a, b]];
+    return V[0].x > Math.min(H[0].x, H[1].x) + 1 && V[0].x < Math.max(H[0].x, H[1].x) - 1 && H[0].y > Math.min(V[0].y, V[1].y) + 1 && H[0].y < Math.max(V[0].y, V[1].y) - 1;
+  };
+  let crossings = 0;
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) for (const s of segs(lines[i].points)) for (const t of segs(lines[j].points)) if (crosses(s, t)) crossings++;
+  return {textAtFit: +(LABEL_FONT * Math.min(1600 / lay.width, 900 / lay.height)).toFixed(1), crossings, detours, lines: lines.length};
 }
 
 /** Lays the graph out left to right and top to bottom and keeps the one that shows largest in a frame of `aspect`

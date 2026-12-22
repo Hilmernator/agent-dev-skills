@@ -7,8 +7,8 @@ import path from 'node:path';
 import {scan, trace, signalsOf} from '../scan.mjs';
 import {check, excerpts, coverageProblems, stamp, readPage, citers, pageWith, showText, noted} from '../model.mjs';
 import {diffModels, gitChanges, owners} from '../diff.mjs';
-import {layout, placeLabels} from '../layout.mjs';
-import {render, comparePage, wrap, sourceUrl} from '../render.mjs';
+import {layout, placeLabels, readability} from '../layout.mjs';
+import {render, comparePage, wrap, sourceUrl, pathAround} from '../render.mjs';
 import {awsServiceIcon} from '../icons.mjs';
 import {parseAnswer, chooseFiles, traceText, sketch, options, update, cover, unread} from '../analyze.mjs';
 import {lint, texts} from '../style.mjs';
@@ -90,6 +90,35 @@ test('the layout puts nodes inside their zones and labels where they cover nothi
   placeLabels(crowded);
   const [a, b] = crowded.edges.map((e) => e.label);
   assert.ok(Math.abs(a.x - b.x) >= 100 || Math.abs(a.y - b.y) >= 22, 'labels on one line do not overlap');
+});
+
+test('a reply and a second call between two parts share the line of the first, and the view reads as one line', async () => {
+  const lay = await layout({nodes: [{id: 'web'}, {id: 'api'}, {id: 'db'}], edges: [
+    {id: 'call', from: 'web', to: 'api', label: 'request'},
+    {id: 'reply', from: 'api', to: 'web', label: 'return token'},
+    {id: 'again', from: 'web', to: 'api', label: 'second call'},
+    {id: 'store', from: 'api', to: 'db', label: 'stream item changes to the table'},
+    {id: 'totals', from: 'db', to: 'api', label: 'add totals'},
+  ]});
+  const pts = (id) => lay.edges.find((e) => e.id === id).points;
+  assert.equal(lay.edges.length, 5, 'every edge keeps its id');
+  assert.deepEqual(pts('reply'), [...pts('call')].reverse(), 'the reply runs back along the call');
+  assert.deepEqual(pts('again'), pts('call'), 'the second call runs along the first');
+  const r = readability(lay);
+  assert.equal(r.lines, 2);
+  assert.equal(r.detours, 0);
+  assert.equal(r.crossings, 0);
+  const boxes = lay.edges.map((e) => e.label);
+  boxes.forEach((p, i) => boxes.slice(i + 1).forEach((q) => assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, 'every label on a shared line can be read')));
+});
+
+test('no line is drawn through a label: a line has a gap where any label stands', () => {
+  const box = {x: 40, y: 90, w: 20, h: 20};
+  assert.equal(pathAround([{x: 0, y: 100}, {x: 100, y: 100}], [box]), 'M0.0 100.0 L40.0 100.0 M60.0 100.0 L100.0 100.0');
+  assert.equal(pathAround([{x: 100, y: 100}, {x: 0, y: 100}], [box]), 'M100.0 100.0 L60.0 100.0 M40.0 100.0 L0.0 100.0', 'a reply, the other way');
+  assert.equal(pathAround([{x: 50, y: 0}, {x: 50, y: 200}, {x: 90, y: 200}], [box]), 'M50.0 0.0 L50.0 90.0 M50.0 110.0 L50.0 200.0 L90.0 200.0', 'a line that crosses it');
+  assert.equal(pathAround([{x: 0, y: 100}, {x: 100, y: 100}], [box, {x: 50, y: 95, w: 30, h: 20}]), 'M0.0 100.0 L40.0 100.0 M60.0 100.0 M80.0 100.0 L100.0 100.0', 'two labels that meet');
+  assert.equal(pathAround([{x: 0, y: 80}, {x: 100, y: 80}], [box]), 'M0.0 80.0 L100.0 80.0', 'a label beside the line leaves it whole');
 });
 
 test('the page embeds its fonts, AWS icons and evidence, and works offline', async () => {

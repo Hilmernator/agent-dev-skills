@@ -6,6 +6,15 @@ import {existsSync, readdirSync, mkdirSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import {readPage} from './model.mjs';
+import {views} from './views.mjs';
+import {bestLayout, readability} from './layout.mjs';
+
+/** Each view of the page's model with how readable its layout is (layout.mjs, readability). */
+export async function readabilityOf(page) {
+  const model = readPage(page).model;
+  return Promise.all(views(model).map(async (v) => ({view: v.title, boxes: v.graph.nodes.length, ...readability(await bestLayout(v.graph))})));
+}
 
 export function chrome() {
   if (process.env.BLUEPRINT_CHROME) return process.env.BLUEPRINT_CHROME;
@@ -219,7 +228,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [page] = process.argv.slice(2);
   if (!page) { console.error('usage: node qa.mjs PAGE.html [--shots DIR]'); process.exit(2); }
   const i = process.argv.indexOf('--shots');
-  qa(page, {shots: i > 0 ? process.argv[i + 1] : null}).then(({problems, shots}) => {
+  qa(page, {shots: i > 0 ? process.argv[i + 1] : null}).then(async ({problems, shots}) => {
+    // ponytail: reported, not failed. Thresholds (text at fit under 8 px, any detour) once the layout meets them on
+    // the saved pages; today most whole-system views would fail on text size alone.
+    console.log('readability: text px when the view fits 1600 × 900, crossings, detours over 2.5×');
+    for (const r of await readabilityOf(page)) console.log(`  ${r.view}: ${r.boxes} boxes, ${r.lines} lines, text ${r.textAtFit} px, ${r.crossings} crossings, ${r.detours} detours`);
     console.log(problems.length ? problems.join('\n') : 'no problems found');
     console.log(`screenshots in ${shots}`);
     process.exit(problems.length ? 1 : 0);
