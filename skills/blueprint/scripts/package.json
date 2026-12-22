@@ -1,6 +1,6 @@
 {
   "name": "blueprint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Evidence-backed architecture diagrams of a codebase or one feature, as one self-contained HTML file in Rasmus Hilmersson's design system.",
   "type": "module",

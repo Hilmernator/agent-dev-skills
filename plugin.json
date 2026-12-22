@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-dev-skills",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Skills for coding agents in everyday software work: evidence-backed architecture pages, and report-only code review, QA and performance review.",
   "author": {
     "name": "Rasmus Hilmersson"
